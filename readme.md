@@ -1,4 +1,4 @@
-# 📊 CampaignPulse — Campaign Performance Predictor
+# Campaign Performance Predictor
 
 A full-stack analytics application that uses machine learning to predict lead volume from campaign inputs, identify budget diminishing returns, and recommend optimised budget distribution across platforms.
 
