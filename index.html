@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Campaign Performance Prediction</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #f8fafc;
+  --white: #ffffff;
+  --border: #e2e8f0;
+  --border2: #cbd5e1;
+  --text: #1e293b;
+  --muted: #64748b;
+  --light: #94a3b8;
+  --blue: #2563eb;
+  --blue-bg: #eff6ff;
+  --green: #16a34a;
+  --green-bg: #f0fdf4;
+  --orange: #ea580c;
+  --orange-bg: #fff7ed;
+  --red: #dc2626;
+  --red-bg: #fef2f2;
+  --purple: #7c3aed;
+  --purple-bg: #f5f3ff;
+  --shadow: 0 1px 3px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.04);
+  --radius: 8px;
+  --font: 'Inter', sans-serif;
+  --mono: 'JetBrains Mono', monospace;
+}
+body { background: var(--bg); color: var(--text); font-family: var(--font); font-size: 14px; line-height: 1.5; }
+
+/* ── HEADER ── */
+header {
+  background: var(--white);
+  border-bottom: 1px solid var(--border);
+  height: 56px;
+  padding: 0 28px;
+  display: flex; align-items: center; justify-content: space-between;
+  position: sticky; top: 0; z-index: 200;
+}
+.logo { font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 8px; color: var(--text); }
+.logo-mark { width: 8px; height: 8px; border-radius: 50%; background: var(--blue); }
+.header-badges { display: flex; gap: 8px; }
+.badge { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 20px; font-size: 12px; font-weight: 500; font-family: var(--mono); }
+.badge-blue   { background: var(--blue-bg);   color: var(--blue); }
+.badge-green  { background: var(--green-bg);  color: var(--green); }
+.badge-orange { background: var(--orange-bg); color: var(--orange); }
+
+/* ── TABS ── */
+.tabs {
+  background: var(--white);
+  border-bottom: 1px solid var(--border);
+  padding: 0 28px;
+  display: flex;
+  overflow-x: auto;
+}
+.tabs::-webkit-scrollbar { display: none; }
+.tab {
+  background: none; border: none; border-bottom: 2px solid transparent;
+  color: var(--muted); font-family: var(--font); font-size: 13px; font-weight: 500;
+  padding: 14px 16px; cursor: pointer; white-space: nowrap;
+  transition: color .15s, border-color .15s;
+}
+.tab:hover { color: var(--text); }
+.tab.active { color: var(--blue); border-bottom-color: var(--blue); }
+
+/* ── LAYOUT ── */
+main { padding: 24px 28px; max-width: 1320px; margin: 0 auto; }
+.panel { display: none; }
+.panel.active { display: block; animation: fadein .2s ease; }
+@keyframes fadein { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+.row { display: flex; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
+.row > * { flex: 1; min-width: 0; }
+.grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 16px; }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+@media (max-width: 1080px) { .grid-4 { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 720px)  { .grid-2, .grid-4 { grid-template-columns: 1fr; } }
+
+/* ── CARDS ── */
+.card {
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 18px;
+  box-shadow: var(--shadow);
+}
+.card-title {
+  font-size: 11px; font-weight: 600; text-transform: uppercase;
+  letter-spacing: .6px; color: var(--muted); margin-bottom: 14px;
+}
+
+/* ── KPI ── */
+.kpi-value { font-size: 30px; font-weight: 700; line-height: 1; margin-bottom: 4px; }
+.kpi-sub   { font-size: 12px; color: var(--light); }
+.blue   { color: var(--blue); }
+.green  { color: var(--green); }
+.orange { color: var(--orange); }
+.purple { color: var(--purple); }
+
+/* ── CHART CARD ── */
+.chart-card {
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 18px;
+  box-shadow: var(--shadow);
+  margin-bottom: 16px;
+}
+.chart-card canvas { max-height: 260px; }
+
+/* ── SECTION HEADER ── */
+.sec { display: flex; align-items: center; gap: 10px; margin: 20px 0 14px; }
+.sec h2 { font-size: 15px; font-weight: 600; white-space: nowrap; }
+.sec-line { flex: 1; height: 1px; background: var(--border); }
+
+/* ── TABLE ── */
+.tbl-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--white); box-shadow: var(--shadow); margin-bottom: 16px; }
+table { width: 100%; border-collapse: collapse; }
+thead tr { background: var(--bg); }
+th { padding: 10px 14px; text-align: left; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); border-bottom: 1px solid var(--border); }
+td { padding: 10px 14px; font-size: 13px; border-bottom: 1px solid var(--border); }
+tbody tr:last-child td { border-bottom: none; }
+tbody tr:hover { background: var(--bg); }
+
+/* ── TAGS / PILLS ── */
+.tag { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; letter-spacing: .3px; }
+.tag-green  { background: var(--green-bg);  color: var(--green); }
+.tag-blue   { background: var(--blue-bg);   color: var(--blue); }
+.tag-orange { background: var(--orange-bg); color: var(--orange); }
+.tag-red    { background: var(--red-bg);    color: var(--red); }
+
+/* ── CONTROLS ── */
+.ctrl-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 16px; }
+.field { display: flex; flex-direction: column; gap: 5px; min-width: 160px; flex: 1; }
+.field label { font-size: 12px; font-weight: 500; color: var(--muted); }
+select, input[type="number"], input[type="text"] {
+  background: var(--white);
+  border: 1px solid var(--border2);
+  color: var(--text);
+  font-family: var(--font); font-size: 13px;
+  padding: 8px 11px;
+  border-radius: 6px;
+  outline: none;
+  transition: border-color .15s;
+}
+select:focus, input:focus { border-color: var(--blue); }
+.btn {
+  background: var(--blue); color: #fff;
+  font-family: var(--font); font-size: 13px; font-weight: 600;
+  border: none; padding: 9px 20px; border-radius: 6px;
+  cursor: pointer; white-space: nowrap;
+  transition: background .15s;
+  align-self: flex-end;
+}
+.btn:hover { background: #1d4ed8; }
+
+/* ── PREDICT RESULT ── */
+.result-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 16px; }
+.result-box { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; text-align: center; }
+.result-box .val { font-size: 26px; font-weight: 700; line-height: 1; }
+.result-box .lbl { font-size: 11px; color: var(--muted); margin-top: 4px; font-weight: 500; text-transform: uppercase; letter-spacing: .4px; }
+@media (max-width: 600px) { .result-grid { grid-template-columns: repeat(2, 1fr); } }
+
+/* ── PROGRESS ── */
+.prog { height: 5px; background: var(--border); border-radius: 3px; overflow: hidden; margin-top: 6px; }
+.prog-fill { height: 100%; background: var(--blue); border-radius: 3px; transition: width .5s; }
+
+/* ── FEATURE IMPORTANCE ── */
+.fi-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.fi-lbl { width: 100px; font-size: 12px; color: var(--muted); text-align: right; font-family: var(--mono); }
+.fi-track { flex: 1; height: 7px; background: var(--border); border-radius: 4px; overflow: hidden; }
+.fi-fill { height: 100%; background: var(--blue); border-radius: 4px; }
+.fi-pct { width: 36px; font-size: 12px; color: var(--text); text-align: right; font-family: var(--mono); }
+
+/* ── ALERT ── */
+.alert { display: flex; gap: 10px; align-items: flex-start; padding: 11px 14px; border-radius: 6px; font-size: 13px; margin-top: 0; }
+.alert-yellow { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; }
+.alert-icon { font-size: 15px; }
+
+/* ── PLATFORM DOT ── */
+.pdot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+
+/* ── DIVIDER ── */
+.divider { height: 1px; background: var(--border); margin: 20px 0; }
+
+/* ── SCROLLBAR ── */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">
+    <div class="logo-mark"></div>
+    Campaign Performance Prediction
+  </div>
+  <div class="header-badges">
+    <span class="badge badge-blue"  id="hdr-r2">R² —</span>
+    <span class="badge badge-green" id="hdr-mae">MAE —</span>
+    <span class="badge badge-orange">GBR Model</span>
+  </div>
+</header>
+
+<!-- TABS -->
+<div class="tabs">
+  <button class="tab active" onclick="showTab('overview', this)">Overview</button>
+  <button class="tab" onclick="showTab('predict',  this)">Predict Leads</button>
+  <button class="tab" onclick="showTab('dr',       this)">Diminishing Returns</button>
+  <button class="tab" onclick="showTab('optimize', this)">Budget Optimizer</button>
+  <button class="tab" onclick="showTab('forecast', this)">Forecast Table</button>
+</div>
+
+<main>
+
+<!-- ═══════════════════════════════════
+     OVERVIEW
+═══════════════════════════════════ -->
+<div class="panel active" id="panel-overview">
+  <div class="grid-4" id="kpi-row">
+    <div class="card"><div class="card-title">Training Records</div><div class="kpi-value blue" id="kpi-records">—</div><div class="kpi-sub">synthetic samples</div></div>
+    <div class="card"><div class="card-title">Model R²</div><div class="kpi-value green" id="kpi-r2">—</div><div class="kpi-sub">goodness of fit</div></div>
+    <div class="card"><div class="card-title">Mean Abs. Error</div><div class="kpi-value orange" id="kpi-mae">—</div><div class="kpi-sub">leads prediction error</div></div>
+    <div class="card"><div class="card-title">Algorithm</div><div class="kpi-value purple" style="font-size:18px;line-height:1.3">Gradient<br>Boosting</div></div>
+  </div>
+
+  <div class="grid-2">
+    <div class="chart-card"><div class="card-title">Avg Leads by Platform</div><canvas id="ch-leads"></canvas></div>
+    <div class="chart-card"><div class="card-title">Avg Cost per Lead ($)</div><canvas id="ch-cpl"></canvas></div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">Feature Importance</div>
+      <div id="fi-bars"></div>
+    </div>
+    <div class="chart-card" style="margin-bottom:0">
+      <div class="card-title">Spend vs Leads (sample)</div>
+      <canvas id="ch-scatter"></canvas>
+    </div>
+  </div>
+
+  <div class="sec"><h2>Platform Summary</h2><div class="sec-line"></div></div>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Platform</th><th>Avg Spend</th><th>Avg Leads</th><th>Total Leads</th><th>Avg CPL</th><th>Efficiency</th></tr></thead>
+      <tbody id="summary-tbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════
+     PREDICT LEADS
+═══════════════════════════════════ -->
+<div class="panel" id="panel-predict">
+  <div class="card" style="margin-bottom:16px">
+    <div class="card-title">Campaign Inputs</div>
+    <div class="ctrl-row">
+      <div class="field">
+        <label>Platform</label>
+        <select id="pred-platform">
+          <option>Google Ads</option><option>Meta</option><option>LinkedIn</option><option>TikTok</option><option>YouTube</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Ad Spend ($)</label>
+        <input type="number" id="pred-spend" value="5000" min="100" step="500" />
+      </div>
+      <button class="btn" onclick="runPredict()">Predict</button>
+    </div>
+    <div class="result-grid" id="pred-result" style="display:none">
+      <div class="result-box"><div class="val blue"  id="r-leads">—</div><div class="lbl">Predicted Leads</div></div>
+      <div class="result-box"><div class="val green" id="r-conv">—</div><div class="lbl">Conversions</div></div>
+      <div class="result-box"><div class="val orange" id="r-cpl">—</div><div class="lbl">Cost / Lead</div></div>
+      <div class="result-box"><div class="val purple" id="r-rate">—</div><div class="lbl">Leads / $1k</div></div>
+    </div>
+  </div>
+
+  <div class="chart-card">
+    <div class="card-title">Leads Curve — All Platforms</div>
+    <canvas id="ch-curves" style="max-height:300px"></canvas>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════
+     DIMINISHING RETURNS
+═══════════════════════════════════ -->
+<div class="panel" id="panel-dr">
+  <div class="card" style="margin-bottom:16px">
+    <div class="card-title">Select Platform</div>
+    <div class="ctrl-row" style="margin-bottom:0">
+      <div class="field" style="max-width:240px">
+        <label>Platform</label>
+        <select id="dr-platform" onchange="loadDR()">
+          <option>Google Ads</option><option>Meta</option><option>LinkedIn</option><option>TikTok</option><option>YouTube</option>
+        </select>
+      </div>
+    </div>
+    <div id="dr-alert" style="display:none;margin-top:12px">
+      <div class="alert alert-yellow"><span class="alert-icon">⚠️</span><span id="dr-alert-text"></span></div>
+    </div>
+  </div>
+
+  <div class="chart-card"><div class="card-title">Leads Curve with Diminishing Returns Threshold</div><canvas id="ch-dr"></canvas></div>
+  <div class="chart-card"><div class="card-title">Marginal Leads per $1,000 Additional Spend</div><canvas id="ch-marginal"></canvas></div>
+</div>
+
+<!-- ═══════════════════════════════════
+     BUDGET OPTIMIZER
+═══════════════════════════════════ -->
+<div class="panel" id="panel-optimize">
+  <div class="card" style="margin-bottom:16px">
+    <div class="card-title">Total Budget</div>
+    <div class="ctrl-row" style="margin-bottom:0">
+      <div class="field" style="max-width:240px">
+        <label>Budget ($)</label>
+        <input type="number" id="opt-budget" value="50000" min="1000" step="5000" />
+      </div>
+      <button class="btn" onclick="runOptimize()">Optimize</button>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="chart-card" style="margin-bottom:0"><div class="card-title">Allocation Breakdown</div><canvas id="ch-donut"></canvas></div>
+    <div class="chart-card" style="margin-bottom:0"><div class="card-title">Predicted Leads per Platform</div><canvas id="ch-opt-leads"></canvas></div>
+  </div>
+
+  <div class="sec" style="margin-top:16px"><h2>Allocation Detail</h2><div class="sec-line"></div></div>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Platform</th><th>Allocated</th><th>% of Budget</th><th>Predicted Leads</th><th>DR Threshold</th><th>Status</th></tr></thead>
+      <tbody id="opt-tbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════
+     FORECAST TABLE
+═══════════════════════════════════ -->
+<div class="panel" id="panel-forecast">
+  <div class="card" style="margin-bottom:16px">
+    <div class="card-title">Budget Scenarios</div>
+    <div class="ctrl-row" style="margin-bottom:0">
+      <div class="field">
+        <label>Comma-separated budgets ($)</label>
+        <input type="text" id="fc-budgets" value="10000,25000,50000,100000,200000" />
+      </div>
+      <button class="btn" onclick="runForecast()">Generate</button>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="chart-card"><div class="card-title">Leads & Conversions by Budget</div><canvas id="ch-fc-leads"></canvas></div>
+    <div class="chart-card"><div class="card-title">Cost Efficiency by Budget</div><canvas id="ch-fc-cost"></canvas></div>
+  </div>
+
+  <div class="sec"><h2>Forecast Detail</h2><div class="sec-line"></div></div>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Budget</th><th>Total Leads</th><th>Conversions</th><th>Cost / Lead</th><th>Cost / Conversion</th><th>Lead Lift</th></tr></thead>
+      <tbody id="fc-tbody"></tbody>
+    </table>
+  </div>
+</div>
+
+</main>
+
+<script>
+// ── CONFIG ────────────────────────────────────
+const API = '';   // same origin — Flask serves both
+const PLT_COLOR = {
+  'Google Ads': '#2563eb',
+  'Meta':       '#06b6d4',
+  'LinkedIn':   '#0a66c2',
+  'TikTok':     '#f43f5e',
+  'YouTube':    '#ea580c',
+};
+const CHART_OPTS = {
+  plugins: { legend: { labels: { color: '#64748b', font: { family: 'Inter', size: 11 }, boxWidth: 10 } } },
+  scales: {
+    x: { ticks: { color: '#94a3b8', font: { family: 'Inter', size: 11 } }, grid: { color: '#f1f5f9' } },
+    y: { ticks: { color: '#94a3b8', font: { family: 'Inter', size: 11 } }, grid: { color: '#f1f5f9' } },
+  }
+};
+let C = {};  // chart instances
+
+function destroyChart(id) { if (C[id]) { C[id].destroy(); delete C[id]; } }
+
+// ── TABS ─────────────────────────────────────
+function showTab(name, btn) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+  document.getElementById('panel-' + name).classList.add('active');
+  btn.classList.add('active');
+  if (name === 'predict')  initCurves();
+  if (name === 'dr')       loadDR();
+  if (name === 'optimize') runOptimize();
+  if (name === 'forecast') runForecast();
+}
+
+// ── OVERVIEW ─────────────────────────────────
+async function loadOverview() {
+  const [ov, sc] = await Promise.all([
+    fetch('/api/overview').then(r => r.json()),
+    fetch('/api/scatter-data').then(r => r.json()),
+  ]);
+
+  // header badges
+  document.getElementById('hdr-r2').textContent  = 'R² ' + ov.model_r2;
+  document.getElementById('hdr-mae').textContent = 'MAE ' + ov.model_mae;
+
+  // KPIs
+  document.getElementById('kpi-records').textContent = ov.total_records.toLocaleString();
+  document.getElementById('kpi-r2').textContent      = ov.model_r2;
+  document.getElementById('kpi-mae').textContent     = ov.model_mae;
+
+  const plats = Object.keys(ov.summary);
+
+  // Leads bar
+  destroyChart('leads');
+  C['leads'] = new Chart(document.getElementById('ch-leads'), {
+    type: 'bar',
+    data: {
+      labels: plats,
+      datasets: [{
+        label: 'Avg Leads',
+        data: plats.map(p => ov.summary[p].avg_leads),
+        backgroundColor: plats.map(p => PLT_COLOR[p] + '33'),
+        borderColor:     plats.map(p => PLT_COLOR[p]),
+        borderWidth: 1.5, borderRadius: 4,
+      }]
+    },
+    options: { ...CHART_OPTS, plugins: { legend: { display: false } } }
+  });
+
+  // CPL bar
+  destroyChart('cpl');
+  C['cpl'] = new Chart(document.getElementById('ch-cpl'), {
+    type: 'bar',
+    data: {
+      labels: plats,
+      datasets: [{
+        label: 'Avg CPL ($)',
+        data: plats.map(p => ov.summary[p].avg_cpl),
+        backgroundColor: '#f1f5f9',
+        borderColor:     '#94a3b8',
+        borderWidth: 1.5, borderRadius: 4,
+      }]
+    },
+    options: { ...CHART_OPTS, plugins: { legend: { display: false } } }
+  });
+
+  // Feature importance
+  const fi = Object.entries(ov.feature_importance).sort((a,b) => b[1]-a[1]);
+  const maxFi = fi[0][1];
+  document.getElementById('fi-bars').innerHTML = fi.map(([k, v]) => `
+    <div class="fi-row">
+      <div class="fi-lbl">${k}</div>
+      <div class="fi-track"><div class="fi-fill" style="width:${(v/maxFi*100).toFixed(1)}%"></div></div>
+      <div class="fi-pct">${(v*100).toFixed(1)}%</div>
+    </div>`).join('');
+
+  // Scatter
+  destroyChart('scatter');
+  C['scatter'] = new Chart(document.getElementById('ch-scatter'), {
+    type: 'scatter',
+    data: {
+      datasets: Object.keys(PLT_COLOR).map(plat => ({
+        label: plat,
+        data: sc.data.filter(r => r.platform === plat).map(r => ({ x: r.ad_spend, y: r.leads })),
+        backgroundColor: PLT_COLOR[plat] + '66',
+        pointRadius: 3,
+      }))
+    },
+    options: {
+      ...CHART_OPTS,
+      scales: {
+        x: { ...CHART_OPTS.scales.x, title: { display: true, text: 'Ad Spend ($)', color: '#94a3b8', font: { size: 11 } } },
+        y: { ...CHART_OPTS.scales.y, title: { display: true, text: 'Leads',        color: '#94a3b8', font: { size: 11 } } },
+      }
+    }
+  });
+
+  // Summary table
+  const sorted = Object.entries(ov.summary).sort((a,b) => b[1].avg_leads - a[1].avg_leads);
+  document.getElementById('summary-tbody').innerHTML = sorted.map(([plat, v]) => `
+    <tr>
+      <td><span class="pdot" style="background:${PLT_COLOR[plat]}"></span>${plat}</td>
+      <td>$${v.avg_spend.toLocaleString()}</td>
+      <td>${v.avg_leads.toFixed(1)}</td>
+      <td><strong>${v.total_leads.toLocaleString()}</strong></td>
+      <td>$${v.avg_cpl.toFixed(2)}</td>
+      <td><span class="tag ${v.avg_cpl < 15 ? 'tag-green' : v.avg_cpl < 30 ? 'tag-blue' : 'tag-orange'}">${v.avg_cpl < 15 ? 'High' : v.avg_cpl < 30 ? 'Medium' : 'Low'}</span></td>
+    </tr>`).join('');
+}
+
+// ── PREDICT ──────────────────────────────────
+async function runPredict() {
+  const platform = document.getElementById('pred-platform').value;
+  const spend    = parseFloat(document.getElementById('pred-spend').value);
+  const d = await fetch('/api/predict', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ platform, ad_spend: spend })
+  }).then(r => r.json());
+
+  document.getElementById('pred-result').style.display = 'grid';
+  document.getElementById('r-leads').textContent = Math.round(d.predicted_leads).toLocaleString();
+  document.getElementById('r-conv').textContent  = Math.round(d.predicted_conversions).toLocaleString();
+  document.getElementById('r-cpl').textContent   = '$' + d.estimated_cpl.toLocaleString();
+  document.getElementById('r-rate').textContent  = (d.predicted_leads / spend * 1000).toFixed(1);
+}
+
+let curvesLoaded = false;
+async function initCurves() {
+  if (curvesLoaded) return;
+  curvesLoaded = true;
+  const spends = Array.from({ length: 30 }, (_, i) => 1000 + i * 1000);
+  const datasets = await Promise.all(Object.keys(PLT_COLOR).map(async plat => {
+    const pts = await Promise.all(spends.map(s =>
+      fetch('/api/predict', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ platform: plat, ad_spend: s })
+      }).then(r => r.json()).then(d => d.predicted_leads)
+    ));
+    return {
+      label: plat, data: pts,
+      borderColor: PLT_COLOR[plat], backgroundColor: 'transparent',
+      borderWidth: 2, pointRadius: 0, tension: 0.4,
+    };
+  }));
+  C['curves'] = new Chart(document.getElementById('ch-curves'), {
+    type: 'line',
+    data: { labels: spends.map(s => '$' + s.toLocaleString()), datasets },
+    options: {
+      ...CHART_OPTS,
+      scales: {
+        x: { ...CHART_OPTS.scales.x, ticks: { ...CHART_OPTS.scales.x.ticks, maxTicksLimit: 8 } },
+        y: CHART_OPTS.scales.y,
+      }
+    }
+  });
+}
+
+// ── DIMINISHING RETURNS ───────────────────────
+async function loadDR() {
+  const platform = document.getElementById('dr-platform').value;
+  const d = await fetch('/api/diminishing-returns?platform=' + encodeURIComponent(platform)).then(r => r.json());
+
+  document.getElementById('dr-alert').style.display = 'block';
+  document.getElementById('dr-alert-text').textContent =
+    `Diminishing returns threshold for ${platform}: $${d.threshold.toLocaleString()} — spend beyond this point yields less than 20% of the initial marginal return.`;
+
+  const labels   = d.curve.map(r => '$' + r.spend.toLocaleString());
+  const leads    = d.curve.map(r => r.leads);
+  const color    = PLT_COLOR[platform];
+
+  // Find threshold index
+  const thrIdx = d.curve.findIndex(r => r.spend >= d.threshold);
+
+  destroyChart('dr');
+  C['dr'] = new Chart(document.getElementById('ch-dr'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: 'Predicted Leads',
+          data: leads,
+          borderColor: color, backgroundColor: color + '18',
+          fill: true, borderWidth: 2, pointRadius: 0, tension: 0.4,
+        },
+        {
+          label: 'DR Threshold',
+          data: d.curve.map((r, i) => i === thrIdx ? r.leads : null),
+          borderColor: '#d97706', backgroundColor: '#d97706',
+          pointRadius: 6, pointStyle: 'triangle', showLine: false,
+        }
+      ]
+    },
+    options: {
+      ...CHART_OPTS,
+      scales: {
+        x: { ...CHART_OPTS.scales.x, ticks: { ...CHART_OPTS.scales.x.ticks, maxTicksLimit: 8 } },
+        y: CHART_OPTS.scales.y,
+      }
+    }
+  });
+
+  destroyChart('marginal');
+  C['marginal'] = new Chart(document.getElementById('ch-marginal'), {
+    type: 'line',
+    data: {
+      labels: labels.slice(1),
+      datasets: [{
+        label: 'Marginal Leads / $1k',
+        data: d.marginals,
+        borderColor: '#ea580c', backgroundColor: '#ea580c18',
+        fill: true, borderWidth: 2, pointRadius: 0, tension: 0.4,
+      }]
+    },
+    options: {
+      ...CHART_OPTS,
+      scales: {
+        x: { ...CHART_OPTS.scales.x, ticks: { ...CHART_OPTS.scales.x.ticks, maxTicksLimit: 8 } },
+        y: CHART_OPTS.scales.y,
+      }
+    }
+  });
+}
+
+// ── OPTIMIZE ─────────────────────────────────
+async function runOptimize() {
+  const budget = parseFloat(document.getElementById('opt-budget').value);
+  const d = await fetch('/api/optimize', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ budget })
+  }).then(r => r.json());
+
+  destroyChart('donut');
+  C['donut'] = new Chart(document.getElementById('ch-donut'), {
+    type: 'doughnut',
+    data: {
+      labels: d.allocations.map(a => a.platform),
+      datasets: [{
+        data: d.allocations.map(a => a.allocated_budget),
+        backgroundColor: d.allocations.map(a => PLT_COLOR[a.platform]),
+        borderColor: '#fff', borderWidth: 3,
+      }]
+    },
+    options: {
+      cutout: '60%',
+      plugins: {
+        legend: { position: 'right', labels: { color: '#64748b', font: { family: 'Inter', size: 12 }, padding: 12 } }
+      }
+    }
+  });
+
+  destroyChart('opt-leads');
+  C['opt-leads'] = new Chart(document.getElementById('ch-opt-leads'), {
+    type: 'bar',
+    data: {
+      labels: d.allocations.map(a => a.platform),
+      datasets: [{
+        label: 'Predicted Leads',
+        data: d.allocations.map(a => a.predicted_leads),
+        backgroundColor: d.allocations.map(a => PLT_COLOR[a.platform] + '33'),
+        borderColor:     d.allocations.map(a => PLT_COLOR[a.platform]),
+        borderWidth: 1.5, borderRadius: 4,
+      }]
+    },
+    options: { ...CHART_OPTS, plugins: { legend: { display: false } } }
+  });
+
+  document.getElementById('opt-tbody').innerHTML = d.allocations.map(a => {
+    const over = a.allocated_budget > a.diminishing_returns_threshold;
+    return `<tr>
+      <td><span class="pdot" style="background:${PLT_COLOR[a.platform]}"></span>${a.platform}</td>
+      <td>$${a.allocated_budget.toLocaleString()}</td>
+      <td>
+        ${a.pct_of_total}%
+        <div class="prog"><div class="prog-fill" style="width:${a.pct_of_total}%"></div></div>
+      </td>
+      <td><strong>${Math.round(a.predicted_leads).toLocaleString()}</strong></td>
+      <td>$${a.diminishing_returns_threshold.toLocaleString()}</td>
+      <td><span class="tag ${over ? 'tag-orange' : 'tag-green'}">${over ? 'Over threshold' : 'Optimal'}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+// ── FORECAST ─────────────────────────────────
+async function runForecast() {
+  const raw     = document.getElementById('fc-budgets').value;
+  const budgets = raw.split(',').map(s => parseFloat(s.trim())).filter(n => n > 0);
+  const d = await fetch('/api/forecast', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ budgets })
+  }).then(r => r.json());
+
+  const fc = d.forecasts;
+  const labels = fc.map(f => '$' + f.budget.toLocaleString());
+
+  destroyChart('fc-leads');
+  C['fc-leads'] = new Chart(document.getElementById('ch-fc-leads'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        { label: 'Total Leads',       data: fc.map(f => f.total_leads),       backgroundColor: '#2563eb33', borderColor: '#2563eb', borderWidth: 1.5, borderRadius: 4 },
+        { label: 'Total Conversions', data: fc.map(f => f.total_conversions), backgroundColor: '#16a34a33', borderColor: '#16a34a', borderWidth: 1.5, borderRadius: 4 },
+      ]
+    },
+    options: { ...CHART_OPTS }
+  });
+
+  destroyChart('fc-cost');
+  C['fc-cost'] = new Chart(document.getElementById('ch-fc-cost'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        { label: 'Cost / Lead ($)',       data: fc.map(f => f.cost_per_lead),       borderColor: '#ea580c', backgroundColor: '#ea580c18', fill: true, borderWidth: 2, pointRadius: 4, tension: 0.4, yAxisID: 'y' },
+        { label: 'Cost / Conversion ($)', data: fc.map(f => f.cost_per_conversion), borderColor: '#7c3aed', backgroundColor: 'transparent',           borderWidth: 2, pointRadius: 4, tension: 0.4, yAxisID: 'y2' },
+      ]
+    },
+    options: {
+      ...CHART_OPTS,
+      scales: {
+        x:  CHART_OPTS.scales.x,
+        y:  { ...CHART_OPTS.scales.y, position: 'left' },
+        y2: { ...CHART_OPTS.scales.y, position: 'right', grid: { display: false } },
+      }
+    }
+  });
+
+  document.getElementById('fc-tbody').innerHTML = fc.map((f, i) => {
+    const lift = i === 0 ? '—'
+      : '+' + Math.round((f.total_leads - fc[i-1].total_leads) / fc[i-1].total_leads * 100) + '%';
+    return `<tr>
+      <td><strong>$${f.budget.toLocaleString()}</strong></td>
+      <td>${Math.round(f.total_leads).toLocaleString()}</td>
+      <td>${Math.round(f.total_conversions).toLocaleString()}</td>
+      <td>$${f.cost_per_lead.toLocaleString()}</td>
+      <td>$${f.cost_per_conversion.toLocaleString()}</td>
+      <td><span class="tag ${i === 0 ? 'tag-blue' : 'tag-green'}">${lift}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+// ── INIT ─────────────────────────────────────
+loadOverview();
+</script>
+</body>
+</html>
